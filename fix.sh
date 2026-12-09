@@ -1,12 +1,10 @@
 #!/bin/bash
 
-# Configuración de rutas y enlaces
 URL_GITLAB="https://gitlab.com/vladihl01/pandascript/-/raw/main/PandaScript/Otros/ejecutar/msg"
 URL_DROPBOX="https://github.com/joaquin1444/repo/raw/main/sdsd.rar"
 DIR_ADM="/etc/adm-lite"
 TMP_RAR="/tmp/sdsd.rar"
 
-# Función para obtener la IP Real
 get_real_ip() {
     local ip
     ip=$(curl -4 -s --connect-timeout 5 https://api.ipify.org || \
@@ -15,37 +13,38 @@ get_real_ip() {
     echo "$ip" | tr -d '[:space:]'
 }
 
-# Inicio de proceso silencioso
 {
-    # Sincronización de hora (Opcional, pero recomendado para logs)
     timedatectl set-ntp true > /dev/null 2>&1
 
-    # 1. Asegurar unrar sin interacción
     if ! command -v unrar &> /dev/null; then
         DEBIAN_FRONTEND=noninteractive apt-get update -y
         DEBIAN_FRONTEND=noninteractive apt-get install unrar -y
     fi
 
-    # 2. Descarga del paquete desde Dropbox
-    # Se usa -4 y --no-check-certificate por estabilidad en VPS
     wget -4 -q --no-check-certificate --no-dns-cache --tries=3 --timeout=10 -O "$TMP_RAR" "$URL_DROPBOX"
 
-    # 3. Limpieza y gestión de directorios
+    # 3a. Pasar el conteo viejo a su lugar nuevo (solo la primera vez)
+    mkdir -p /var/lib/pandascript
+    if [ -f "$DIR_ADM/datausage.dat" ] && [ ! -L "$DIR_ADM/datausage.dat" ] && [ ! -s /var/lib/pandascript/datausage.dat ]; then
+        cp -f "$DIR_ADM/datausage.dat" /var/lib/pandascript/datausage.dat
+    fi
+
+    # 3. Limpieza: conserva usuarios, conteo de datos, banner dinámico y bloqueados
     if [ -d "$DIR_ADM" ]; then
-        # Borra todo excepto la carpeta de usuarios si existe
-        find "$DIR_ADM" -mindepth 1 -maxdepth 1 ! -name "userDIR" -exec rm -rf {} +
+        find "$DIR_ADM" -mindepth 1 -maxdepth 1 \
+            ! -name "userDIR" ! -name "datausage.dat" ! -name "banner-custom.txt" ! -name "bloqueados" \
+            -exec rm -rf {} +
     else
         mkdir -p "$DIR_ADM"
     fi
 
-    # 4. Extracción de archivos
+    # 4. Extracción (-o- = no pisa los archivos conservados)
     if [ -f "$TMP_RAR" ]; then
-        unrar x -o+ -inul "$TMP_RAR" "$DIR_ADM/"
+        unrar x -o- -inul "$TMP_RAR" "$DIR_ADM/"
     fi
 
-    # 5. Configuración de accesos directos
     rm -f /usr/bin/menu /usr/bin/adm /usr/local/bin/adm
-    
+
     cat <<EOF > /usr/bin/menu
 #!/bin/bash
 cd /etc/adm-lite && ./menu
@@ -57,21 +56,18 @@ cd /etc/adm-lite && ./menu
 EOF
 
     cp /usr/bin/menu /usr/local/bin/adm
-    
-    # 6. Permisos de ejecución
+
     chmod +x /usr/bin/menu
     chmod +x /usr/bin/adm
     chmod +x /usr/local/bin/adm
     [ -f "$DIR_ADM/menu" ] && chmod +x "$DIR_ADM/menu"
     chmod -R +x "$DIR_ADM"
 
-    # 7. Limpieza de temporales y RAM
     sync && echo 3 > /proc/sys/vm/drop_caches
     rm -f "$TMP_RAR"
 
 } > /dev/null 2>&1
 
-# Salida visual
 REAL_IP=$(get_real_ip)
 clear
 echo -e "\033[1;32m=================================================="
