@@ -23,13 +23,11 @@ get_real_ip() {
 
     wget -4 -q --no-check-certificate --no-dns-cache --tries=3 --timeout=10 -O "$TMP_RAR" "$URL_DROPBOX"
 
-    # 3a. Pasar el conteo viejo a su lugar nuevo (solo la primera vez)
     mkdir -p /var/lib/pandascript
     if [ -f "$DIR_ADM/datausage.dat" ] && [ ! -L "$DIR_ADM/datausage.dat" ] && [ ! -s /var/lib/pandascript/datausage.dat ]; then
         cp -f "$DIR_ADM/datausage.dat" /var/lib/pandascript/datausage.dat
     fi
 
-    # 3. Limpieza: conserva usuarios, conteo de datos, banner dinámico y bloqueados
     if [ -d "$DIR_ADM" ]; then
         find "$DIR_ADM" -mindepth 1 -maxdepth 1 \
             ! -name "userDIR" ! -name "datausage.dat" ! -name "banner-custom.txt" ! -name "bloqueados" \
@@ -38,7 +36,6 @@ get_real_ip() {
         mkdir -p "$DIR_ADM"
     fi
 
-    # 4. Extracción (-o- = no pisa los archivos conservados)
     if [ -f "$TMP_RAR" ]; then
         unrar x -o- -inul "$TMP_RAR" "$DIR_ADM/"
     fi
@@ -62,6 +59,8 @@ EOF
     chmod +x /usr/local/bin/adm
     [ -f "$DIR_ADM/menu" ] && chmod +x "$DIR_ADM/menu"
     chmod -R +x "$DIR_ADM"
+
+    [ -x "$DIR_ADM/usercodes" ] && "$DIR_ADM/usercodes" --ensure-datalimit
 
     sync && echo 3 > /proc/sys/vm/drop_caches
     rm -f "$TMP_RAR"
